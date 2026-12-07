@@ -122,6 +122,9 @@ ElevenLabs、Codex Dictate 等已完成的转写也能生成标题、关键词�
 - 详情同时显示 AI 标题、关键词、摘要和原始转写。默认日期标题会替换为生成标题；手动或云端标题保留，AI 建议标题仍可在详情查看。
 - `summary.md` 单独导出；原录音、`transcript.md` 和逐句时间轴保留。摘要失败不影响已完成的转写。
 - 当前没有独立的带时间戳章节功能；Markdown 摘要可能包含模板生成的章节标题。
+- 摘要使用录音器的账号绑定。`xnote cloud device` 显示服务端返回的设备 `playerId` 与
+  `bound_to_signed_in_account`；为 0 或 false 时，录音器尚未绑定当前 DOWAY 账号，摘要会被拒绝
+  （转写不受影响）。在手机 DOWAY app 登录同一账号并连接绑定录音器后，再重试摘要。
 
 ```sh
 xnote config automatic_summary true
@@ -248,6 +251,9 @@ xnote --data /absolute/library watch
 目录 ID 固定；改标题不会更改路径。录音年月来自设备文件名，并按本机时区解释。
 `metadata.json` 保存状态、来源、转写和音频路径；`transcript.md` 可直接被 AI 或全文搜索工具读取。
 下载中的 `audio.mp3.partial` 不会被提交转写。同步完成的音频先校验 MP3，再公开到录音库。
+校验确认文件是可读的 MPEG Layer III、时长有效，并解码开头约一秒；设备偶尔写入个别坏帧时，
+不再因此丢弃整条已完整下载的录音（`go-mp3` 无法跨坏帧重同步，整文件解码过于严格）。
+设备容量与剩余空间会在连接后读取，显示在连接详情和 `xnote status` 的 `device_storage` 中。
 项目只维护 Go CLI / TUI；macOS 音频播放通过少量 Objective-C / cgo 调用系统框架。
 
 ## 构建与检查

@@ -137,6 +137,7 @@ func Run(ctx context.Context, s *Store) error {
 }
 func connected(ctx context.Context, s *Store, d *Device) error {
 	lastList := time.Time{}
+	lastStorage := time.Time{}
 	for ctx.Err() == nil {
 		if time.Since(lastList) > 30*time.Second {
 			files, e := d.List(ctx)
@@ -145,6 +146,15 @@ func connected(ctx context.Context, s *Store, d *Device) error {
 			}
 			if e = s.Catalog(s.Config().Serial, files); e != nil {
 				return e
+			}
+			// Storage is informational; a firmware that does not answer the
+			// query must not interrupt syncing. It changes slowly, so query it
+			// at most every five minutes rather than on every directory poll.
+			if time.Since(lastStorage) > 5*time.Minute {
+				lastStorage = time.Now()
+				if total, free, se := d.Storage(ctx); se == nil {
+					_ = s.SetDeviceStorage(DeviceStorage{TotalMB: total, FreeMB: free})
+				}
 			}
 			lastList = time.Now()
 		}

@@ -32,6 +32,7 @@ type Device struct {
 	notify       bluetooth.DeviceCharacteristic
 	stopNotify   func()
 	replies      chan reply
+	control      chan reply
 	fail         chan error
 	buffer       []byte
 	mu           sync.Mutex
@@ -86,7 +87,33 @@ func (d *Device) receive(b []byte) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.buffer = append(d.buffer, b...)
-	for len(d.buffer) >= 5 {
+	for len(d.buffer) > 0 {
+		// Settings replies use the recorder's newer 0xAA55 framing, which
+		// carries no checksum. Keep them on a separate channel: their keys
+		// (0x0C/0x0D) collide with audio command opcodes.
+		if len(d.buffer) >= 2 && d.buffer[0] == 0xAA && d.buffer[1] == 0x55 {
+			if len(d.buffer) < 4 {
+				return
+			}
+			n := 3 + int(d.buffer[2])
+			if len(d.buffer) < n {
+				return
+			}
+			r := reply{d.buffer[3], append([]byte(nil), d.buffer[4:n]...)}
+			d.buffer = d.buffer[n:]
+			select {
+			case d.control <- r:
+			default:
+				select {
+				case d.fail <- errors.New("device control reply overflow"):
+				default:
+				}
+			}
+			continue
+		}
+		if len(d.buffer) < 5 {
+			return
+		}
 		if !bytes.Equal(d.buffer[:3], []byte{160, 10, 1}) {
 			d.buffer = d.buffer[1:]
 			continue
@@ -136,6 +163,71 @@ func (d *Device) request(ctx context.Context, op byte, b []byte) ([]byte, error)
 		return nil, e
 	}
 	return d.await(ctx, op)
+}
+
+// Recorder settings commands use the 0x55AA framing spoken by the DOWAY app.
+// StorageRequest is key 0x0B; the recorder answers with storageTotal (0x0D)
+// and storageRemind (0x0C) in megabytes.
+const (
+	cmdStorageTotal  = 0x0D
+	cmdStorageFree   = 0x0C
+	cmdStorageQuery  = 0x0B
+	cmdStorageFailed = 0xFB
+)
+
+func frameControl(key byte, payload []byte) []byte {
+	return append([]byte{0x55, 0xAA, byte(len(payload) + 1), key}, payload...)
+}
+
+func (d *Device) sendControl(key byte, payload []byte) error {
+	_, e := d.write.WriteWithoutResponse(frameControl(key, payload))
+	return e
+}
+
+func storageValue(p []byte) (int64, error) {
+	switch len(p) {
+	case 2:
+		return int64(binary.BigEndian.Uint16(p)), nil
+	case 4:
+		return int64(binary.BigEndian.Uint32(p)), nil
+	}
+	return 0, errors.New("unexpected device storage reply")
+}
+
+// Storage returns the recorder's total and free space in megabytes. The
+// recorder reports the two values as separate notifications after one query.
+func (d *Device) Storage(ctx context.Context) (totalMB, freeMB int64, err error) {
+	ctx, cancel := context.WithTimeout(ctx, 4*time.Second)
+	defer cancel()
+	if e := d.sendControl(cmdStorageQuery, nil); e != nil {
+		return 0, 0, e
+	}
+	var haveTotal, haveFree bool
+	for !haveTotal || !haveFree {
+		select {
+		case <-ctx.Done():
+			return 0, 0, errors.New("device storage query timed out")
+		case e := <-d.fail:
+			return 0, 0, e
+		case r := <-d.control:
+			switch r.op {
+			case cmdStorageTotal:
+				totalMB, err = storageValue(r.data)
+				haveTotal = true
+			case cmdStorageFree:
+				freeMB, err = storageValue(r.data)
+				haveFree = true
+			case cmdStorageFailed:
+				return 0, 0, errors.New("device storage query rejected")
+			default:
+				continue
+			}
+			if err != nil {
+				return 0, 0, err
+			}
+		}
+	}
+	return totalMB, freeMB, nil
 }
 func matches(result bluetooth.ScanResult, c Config) bool {
 	conflict := false
@@ -207,7 +299,7 @@ func Connect(ctx context.Context, a *bluetooth.Adapter, c Config, progress ...fu
 	if e != nil {
 		return nil, e
 	}
-	d := &Device{adapter: a, device: dev, replies: make(chan reply, 4096), fail: make(chan error, 1)}
+	d := &Device{adapter: a, device: dev, replies: make(chan reply, 4096), control: make(chan reply, 64), fail: make(chan error, 1)}
 	success := false
 	defer func() {
 		if !success {
@@ -436,6 +528,13 @@ func (d *Device) Delete(ctx context.Context, name string) error {
 	}
 	return nil
 }
+
+// ValidateMP3 verifies that the file is a readable MPEG Layer III stream with
+// a positive duration. Download size is already checked against the device
+// directory, so this is a format check, not a full-file integrity test:
+// go-mp3 cannot resynchronise after a damaged frame, and recorders do
+// occasionally write one. Decoding the opening second catches truncated or
+// mislabelled files without rejecting otherwise playable recordings.
 func ValidateMP3(path string) error {
 	f, e := os.Open(path)
 	if e != nil {
@@ -446,12 +545,11 @@ func ValidateMP3(path string) error {
 	if e != nil {
 		return e
 	}
-	n, e := io.Copy(io.Discard, decoder)
-	if e != nil {
-		return e
-	}
-	if n == 0 {
+	if decoder.Length() <= 0 || decoder.SampleRate() <= 0 {
 		return fmt.Errorf("empty decoded MP3")
+	}
+	if _, e = io.CopyN(io.Discard, decoder, 64<<10); e != nil && e != io.EOF {
+		return e
 	}
 	return nil
 }

@@ -72,6 +72,26 @@ type Status struct {
 	Progress       int     `json:"progress"`
 	UpdatedAt      string  `json:"updated_at"`
 }
+
+// DeviceStorage is the recorder's own flash usage, as reported by the device
+// over Bluetooth. Values are megabytes; UpdatedAt records the last successful
+// query so callers can tell stale figures from current ones.
+type DeviceStorage struct {
+	TotalMB   int64  `json:"total_mb"`
+	FreeMB    int64  `json:"free_mb"`
+	UpdatedAt string `json:"updated_at"`
+}
+
+func (s *Store) SetDeviceStorage(d DeviceStorage) error {
+	d.UpdatedAt = time.Now().Format(time.RFC3339Nano)
+	return atomicJSON(s.path(".work/device-storage.json"), d)
+}
+
+func (s *Store) DeviceStorage() (d DeviceStorage) {
+	_ = readJSON(s.path(".work/device-storage.json"), &d)
+	return d
+}
+
 type Store struct {
 	Root         string
 	recordsMu    sync.Mutex

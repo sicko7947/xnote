@@ -381,7 +381,7 @@ func (d *desktop) showDetail() {
 			warning = r.Summary.Warning
 		}
 		if warning != "" {
-			b.WriteString("[orange]" + tview.Escape(warning) + "[-]\n")
+			b.WriteString("[orange]" + tview.Escape(d.summaryWarning(warning)) + "[-]\n")
 		}
 		if r.Summary != nil {
 			b.WriteString("[::b]" + tview.Escape(r.Summary.Title) + "[-:-:-]\n")

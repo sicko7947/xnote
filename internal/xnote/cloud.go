@@ -210,6 +210,38 @@ func (s *Store) login(ctx context.Context, email, password string, post func(con
 	}
 	return atomicJSON(s.path(".work/cloud.json"), []any{})
 }
+
+// CloudDevice reports how the recorder is bound in the signed-in DOWAY
+// account. A playerId of zero means the recorder is not bound, which blocks
+// DOWAY AI summaries even though transcription through ElevenLabs still works.
+func (s *Store) CloudDevice(ctx context.Context) (map[string]any, error) {
+	session, err := s.cloudSession()
+	if err != nil {
+		return nil, err
+	}
+	serial := strings.TrimSpace(s.Config().Serial)
+	if serial == "" {
+		return nil, errors.New("device serial not configured")
+	}
+	data, err := cloudPost(ctx, "/api/device/get_device_info", map[string]any{"sn": serial, "token": session.Token})
+	if err != nil {
+		return nil, err
+	}
+	var info map[string]any
+	if err = json.Unmarshal(data, &info); err != nil {
+		return nil, errors.New("invalid DOWAY device response")
+	}
+	delete(info, "token")
+	playerID, _ := session.PlayerID.Int64()
+	bound := false
+	if id, ok := info["playerId"].(float64); ok && id > 0 && int64(id) == playerID {
+		bound = true
+	}
+	info["bound_to_signed_in_account"] = bound
+	info["signed_in_player_id"] = playerID
+	return info, nil
+}
+
 func (s *Store) Cloud(ctx context.Context) ([]map[string]any, error) {
 	session, e := s.cloudSession()
 	if e != nil {

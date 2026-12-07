@@ -3,6 +3,7 @@ package xnote
 import (
 	"fmt"
 	"strconv"
+	"strings"
 
 	"github.com/rivo/tview"
 )
@@ -139,4 +140,17 @@ func (d *desktop) confirmQueueSummaries() {
 	})
 	modal.SetFocus(0)
 	d.popup(modal, 76, 14)
+}
+
+// summaryWarning turns the two account-binding rejections most people hit
+// into an instruction they can act on. Other errors stay verbatim so nothing
+// is hidden from technical users.
+func (d *desktop) summaryWarning(w string) string {
+	switch {
+	case strings.Contains(w, "does not match the signed-in account"):
+		return d.t("summary_bind_device")
+	case strings.Contains(w, "does not enable its server AI model"):
+		return d.t("summary_enable_server_model")
+	}
+	return w
 }

@@ -117,6 +117,7 @@ func Doctor(s *Store) map[string]any {
 		result["readiness_check"] = "local prerequisites only; session validity and account credits are checked during transcription"
 	}
 	result["transcription"] = s.TranscriptionStatus()
+	result["device_storage"] = s.DeviceStorage()
 	result["sync_mode"] = "foreground"
 	return result
 }

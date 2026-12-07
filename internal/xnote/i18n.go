@@ -189,7 +189,19 @@ var words = map[string][3]string{
 	"login": {"DOWAY 登录", "DOWAY login", "DOWAY ログイン"}, "email": {"DOWAY 邮箱", "DOWAY email", "DOWAY メール"}, "password": {"DOWAY 密码（不会保存）", "DOWAY password (not saved)", "DOWAY パスワード（保存しません）"},
 	"cloud": {"DOWAY 云端录音", "DOWAY cloud recordings", "DOWAY クラウド録音"}, "busy": {"正在处理…", "Working…", "処理中…"}, "saved": {"已保存", "Saved", "保存しました"},
 	"api_url": {"API 地址（HTTPS）", "API endpoint (HTTPS)", "API URL（HTTPS）"}, "api_key_env": {"API Key 环境变量名", "API key environment variable", "API キーの環境変数名"}, "api_model": {"API 模型", "API model", "API モデル"}, "offline_model": {"本地 whisper.cpp 模型路径", "Local whisper.cpp model path", "whisper.cpp モデルのパス"},
-	"diagnostics": {"检查转写配置", "Check transcription setup", "文字起こし設定を確認"},
+	"diagnostics":    {"检查转写配置", "Check transcription setup", "文字起こし設定を確認"},
+	"device_storage": {"设备存储", "Device storage", "本体ストレージ"},
+	"storage_usage":  {"已用 %s · 共 %s · 剩余 %s", "%s used · %s total · %s free", "%s 使用・%s 中・残り %s"},
+	"summary_bind_device": {
+		"DOWAY 录音器未绑定到当前账号。请在手机 DOWAY app 登录同一账号，连接并绑定录音器后重试。",
+		"The recorder is not bound to the signed-in DOWAY account. Connect and bind it in the DOWAY app, then retry.",
+		"レコーダーがログイン中の DOWAY アカウントに未登録です。DOWAY アプリで接続・登録してから再試行してください。",
+	},
+	"summary_enable_server_model": {
+		"DOWAY 账号未启用服务端 AI 模型。请在 DOWAY app 的设备设置中开启。",
+		"The DOWAY account has not enabled its server AI model. Turn it on in the DOWAY app.",
+		"DOWAY アカウントでサーバー AI モデルが有効になっていません。DOWAY アプリで有効にしてください。",
+	},
 }
 
 func tr(locale, key string) string {

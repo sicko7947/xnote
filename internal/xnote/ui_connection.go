@@ -83,6 +83,10 @@ func (d *desktop) connectionText() string {
 	if c.Provider == "doway" {
 		fmt.Fprintf(&b, "%s\n", d.t("doway_provider_help"))
 	}
+	if storage := d.s.DeviceStorage(); storage.TotalMB > 0 {
+		used := max(int64(0), storage.TotalMB-storage.FreeMB)
+		fmt.Fprintf(&b, "%s: %s\n", d.t("device_storage"), fmt.Sprintf(d.t("storage_usage"), storageLabel(used), storageLabel(storage.TotalMB), storageLabel(storage.FreeMB)))
+	}
 	transcription := d.s.TranscriptionStatus()
 	fmt.Fprintf(&b, "\n%s\n", fmt.Sprintf(d.t("transcription_counts"), transcription.Running, transcription.Queued, EffectiveTranscriptionConcurrency(c)))
 	if c.TranscriptionPaused {
@@ -129,6 +133,13 @@ func (d *desktop) connectionText() string {
 	}
 	fmt.Fprintf(&b, "\nEsc  %s", d.t("back_short"))
 	return b.String()
+}
+
+func storageLabel(mb int64) string {
+	if mb >= 1000 {
+		return fmt.Sprintf("%.1f GB", float64(mb)/1000)
+	}
+	return fmt.Sprintf("%d MB", mb)
 }
 
 func (d *desktop) providerStatus() {

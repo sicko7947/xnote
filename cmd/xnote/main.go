@@ -48,7 +48,7 @@ xnote [--data FOLDER] config [KEY VALUE]
 xnote [--data FOLDER] transcribe ID   Queue transcription (watch/TUI must run)
 xnote [--data FOLDER] summarize ID    Queue AI title and summary (watch/TUI must run)
 xnote [--data FOLDER] download ID     Queue recording download
-xnote [--data FOLDER] cloud list|show UID|import LOCAL_ID CLOUD_UID
+xnote [--data FOLDER] cloud list|show UID|device|import LOCAL_ID CLOUD_UID
 xnote [--data FOLDER] doctor
 xnote [--data FOLDER] share ID [--audio]  Publish/update public share (text only by default)
 xnote [--data FOLDER] share show ID   Show the saved share URL
@@ -160,6 +160,12 @@ under recordings/YYYY/MM/DEVICE-FILENAME/. Credentials are never printed.`)
 				return e
 			}
 			output(r)
+		case "device":
+			info, e := s.CloudDevice(ctx)
+			if e != nil {
+				return e
+			}
+			output(info)
 		case "import":
 			if len(args) != 3 {
 				return errors.New("cloud import requires LOCAL_ID CLOUD_UID")
@@ -178,7 +184,7 @@ under recordings/YYYY/MM/DEVICE-FILENAME/. Credentials are never printed.`)
 		if e != nil {
 			return e
 		}
-		output(map[string]any{"library": s.Root, "sync": s.Status(), "transcription": s.TranscriptionStatus(), "summary": s.SummaryStatus(), "automatic_summary": s.Config().AutoSummary, "summary_concurrency": xnote.EffectiveSummaryConcurrency(s.Config()), "summary_language": s.Config().SummaryLanguage, "summary_thinking": s.Config().SummaryThinking, "automatic": s.Config().Auto, "automatic_transcription": s.Config().AutoTranscribe, "transcription_concurrency": xnote.EffectiveTranscriptionConcurrency(s.Config()), "transcription_paused": s.Config().TranscriptionPaused, "recordings": len(hits), "overview": overview})
+		output(map[string]any{"library": s.Root, "sync": s.Status(), "device_storage": s.DeviceStorage(), "transcription": s.TranscriptionStatus(), "summary": s.SummaryStatus(), "automatic_summary": s.Config().AutoSummary, "summary_concurrency": xnote.EffectiveSummaryConcurrency(s.Config()), "summary_language": s.Config().SummaryLanguage, "summary_thinking": s.Config().SummaryThinking, "automatic": s.Config().Auto, "automatic_transcription": s.Config().AutoTranscribe, "transcription_concurrency": xnote.EffectiveTranscriptionConcurrency(s.Config()), "transcription_paused": s.Config().TranscriptionPaused, "recordings": len(hits), "overview": overview})
 	case "config":
 		c := s.Config()
 		if len(args) == 0 {

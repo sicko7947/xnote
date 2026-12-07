@@ -127,3 +127,39 @@ func TestDownloadReplyAcceptsOnlyExactDuplicateAck(t *testing.T) {
 		})
 	}
 }
+
+func TestControlFramingAndStorageReply(t *testing.T) {
+	if !bytes.Equal(frameControl(cmdStorageQuery, nil), []byte{0x55, 0xAA, 0x01, 0x0B}) {
+		t.Fatal("storage request frame")
+	}
+	if v, err := storageValue([]byte{0x00, 0x40}); err != nil || v != 64 {
+		t.Fatal("short value", v, err)
+	}
+	if v, err := storageValue([]byte{0x00, 0x00, 0x10, 0x00}); err != nil || v != 4096 {
+		t.Fatal("int value", v, err)
+	}
+	if _, err := storageValue([]byte{0x01}); err == nil {
+		t.Fatal("accepted truncated value")
+	}
+	d := &Device{control: make(chan reply, 1), fail: make(chan error, 1)}
+	d.receive([]byte{0xAA, 0x55, 0x03, 0x0D, 0x00, 0x40})
+	select {
+	case r := <-d.control:
+		if r.op != cmdStorageTotal || !bytes.Equal(r.data, []byte{0x00, 0x40}) {
+			t.Fatal("control reply", r)
+		}
+	default:
+		t.Fatal("missing control reply")
+	}
+	// A split frame must wait for the remaining bytes instead of being dropped.
+	d.receive([]byte{0xAA, 0x55, 0x03, 0x0C})
+	d.receive([]byte{0x01, 0x00})
+	select {
+	case r := <-d.control:
+		if r.op != cmdStorageFree || !bytes.Equal(r.data, []byte{0x01, 0x00}) {
+			t.Fatal("split control reply", r)
+		}
+	default:
+		t.Fatal("missing split control reply")
+	}
+}
